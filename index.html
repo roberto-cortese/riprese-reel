@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Riprese</title>
+<meta name="theme-color" content="#0d5eaf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Riprese">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="top"><h1>Riprese</h1><button class="sync" id="sync" aria-live="polite"><i></i><span id="synct">…</span></button></div>
+  <div class="sum" id="sum">Carico la lista…</div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-todo" aria-selected="true">Da fare</button>
+    <button role="tab" id="t-done" aria-selected="false">Fatte</button>
+  </div>
+</header>
+<div class="pick" id="pick" aria-label="Reel da girare oggi"></div>
+<main id="main"></main>
+
+<section class="setup" id="setup" hidden>
+  <h2>Collega il foglio</h2>
+  <p>Incolla il codice di configurazione che ti dà Apps Script (funzione <b>codiceConfigurazione</b>). Va fatto una volta sola, dentro l'app aperta dalla schermata Home.</p>
+  <form id="sform">
+    <label for="scode">Codice</label>
+    <textarea id="scode" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" required></textarea>
+    <p class="err" id="serr" hidden></p>
+    <button type="submit" class="go">Collega</button>
+  </form>
+</section>
+
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo">Annulla</button></div>
+<div class="lb" id="lb"><img id="lbimg" alt=""></div>
+<div class="sheet" id="sheet">
+  <form id="xform">
+    <h2 id="xtitle">Ripresa extra</h2>
+    <label for="xcosa">Cosa hai ripreso</label>
+    <textarea id="xcosa" rows="2" required></textarea>
+    <label>Campo</label>
+    <div class="seg">
+      <label><input type="radio" name="xcampo" id="xc1" value="Larga"><span>Larga</span></label>
+      <label><input type="radio" name="xcampo" id="xc2" value="Media"><span>Media</span></label>
+      <label><input type="radio" name="xcampo" id="xc3" value="Dettaglio"><span>Dettaglio</span></label>
+    </div>
+    <label for="xmov">Movimento</label>
+    <select id="xmov"></select>
+    <label for="xnote">Nota (facoltativa)</label>
+    <textarea id="xnote" rows="2"></textarea>
+    <div class="row"><button type="button" id="xno">Annulla</button><button type="submit" class="ok">Salva come fatta</button></div>
+  </form>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
