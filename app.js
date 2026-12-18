@@ -1,6 +1,6 @@
 /* Riprese reel · app per il telefono. Dati dal foglio tramite Apps Script, funziona anche senza rete. */
 {
-const VERSIONE = 2;
+const VERSIONE = 3;
 const K = { cfg: 'rr_cfg', data: 'rr_data', queue: 'rr_queue', ui: 'rr_ui', times: 'rr_times' };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -308,7 +308,16 @@ $('sform').onsubmit = e => {
 };
 
 // ---------- avvio ----------
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // quando si attiva una versione nuova dell'app, ricarica una volta così la vedi subito
+  const giaControllata = !!navigator.serviceWorker.controller;
+  let ricaricata = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!giaControllata || ricaricata) return;
+    ricaricata = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}
 addEventListener('online', () => setTimeout(() => sync(true), 1500));
 addEventListener('offline', () => { net = { state: 'offline' }; renderSync(); });
 document.addEventListener('visibilitychange', () => {

@@ -1,10 +1,11 @@
 /* Service worker: tiene l'app e le anteprime nel telefono, così si apre anche senza rete. */
-const V = 'rr-app-2';
+const V = 'rr-app-3';
 const IMG = 'rr-img';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' = scarica dal server, non dalla memoria temporanea del browser (che può tenere file vecchi 10 minuti)
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== IMG).map(k => caches.delete(k))))
@@ -21,7 +22,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(V).then(async c => {
       const key = req.mode === 'navigate' ? 'index.html' : req;
       const hit = await c.match(key, { ignoreSearch: true });
-      const net = fetch(req).then(r => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => hit);
+      const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => hit);
       return hit || net;
     }));
     return;
