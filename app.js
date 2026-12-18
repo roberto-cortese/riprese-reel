@@ -1,6 +1,6 @@
 /* Riprese reel · app per il telefono. Dati dal foglio tramite Apps Script, funziona anche senza rete. */
 {
-const VERSIONE = 1;
+const VERSIONE = 2;
 const K = { cfg: 'rr_cfg', data: 'rr_data', queue: 'rr_queue', ui: 'rr_ui', times: 'rr_times' };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -70,14 +70,14 @@ function ordine(code, u) {
 // ---------- dati: lista del foglio + modifiche in coda ----------
 const isTrue = v => /^(true|vero)$/i.test(String(v));
 const isNo = v => v === '—' || v === '-' || v === '';
-const isFatto = s => /^fatto/i.test(s || '');
-const isTodo = s => /^(da fare|da girare)/i.test(s || '') && !/preparo io|prepara claude/i.test(s || '');
+const isFatto = s => /^fatt[oa]/i.test(s || '');
+const isTodo = s => /^(da fare|da rifare|da girare)/i.test(s || '') && !/preparo io|prepara claude/i.test(s || '');
 const CAMPI = [['L', 'Larga'], ['M', 'Media'], ['D', 'Dettaglio']];
 const CK = { Larga: 'L', Media: 'M', Dettaglio: 'D' };
 
 function applyOp(rows, op) {
   if (op.op === 'extra') {
-    const r = { row: null, local: op.id, reel: op.reel, uscita: op.uscita, tipo: 'Extra', file: '', cosa: op.cosa, img: '', mov: op.mov, sec: '', L: '—', M: '—', D: '—', note: "Dall'app" + (op.note ? ': ' + op.note : ''), stato: 'Fatto' };
+    const r = { row: null, local: op.id, reel: op.reel, uscita: op.uscita, tipo: 'Extra', file: '', cosa: op.cosa, img: '', mov: op.mov, sec: '', L: '—', M: '—', D: '—', note: "Dall'app" + (op.note ? ': ' + op.note : ''), stato: 'Fatta' };
     if (op.campo) r[CK[op.campo]] = 'TRUE';
     rows.push(r); return;
   }
@@ -88,7 +88,7 @@ function applyOp(rows, op) {
   if (!op.done && eraFatto) campi.forEach(k => { r[k] = 'TRUE'; });
   if (op.campo && campi.includes(CK[op.campo])) r[CK[op.campo]] = op.done ? 'TRUE' : 'FALSE';
   const tutti = op.campo ? campi.every(k => isTrue(r[k])) : op.done;
-  if (op.done && tutti) r.stato = 'Fatto';
+  if (op.done && tutti) r.stato = 'Fatta';
   if (!op.done && eraFatto) r.stato = 'Da fare';
 }
 function vista() {
@@ -121,16 +121,17 @@ const timeout = ms => { const c = new AbortController(); setTimeout(() => c.abor
 async function api(method, body) {
   const url = cfg.url + (method === 'GET' ? '?k=' + encodeURIComponent(cfg.key) : '');
   const res = await fetch(url, method === 'GET' ? { signal: timeout(25000) } :
-    { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: timeout(30000) });
+    { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: timeout(45000) });
   const j = await res.json();
   if (j.error === 'chiave') throw new Error('chiave sbagliata');
   if (j.error) throw new Error(j.error);
   return j;
 }
-let busy = false;
+let busy = false, tentativi = 0, retryT = null;
+const riprova = () => { clearTimeout(retryT); if (!queue.length) return; const d = [2, 5, 10, 20][Math.min(tentativi, 3)] * 1000; tentativi++; retryT = setTimeout(() => sync(false), d); };
 async function sync(full) {
   if (!cfg || busy) return;
-  if (!navigator.onLine) { net = { state: 'offline' }; render(); return; }
+  if (!navigator.onLine) { net = { state: 'offline' }; render(); riprova(); return; }
   if (!full && !queue.length) return;
   busy = true; net = { state: 'busy' }; renderSync();
   try {
@@ -147,10 +148,13 @@ async function sync(full) {
     } else {
       base = await api('GET'); store(K.data, base);
     }
-    net = { state: 'ok' };
+    net = { state: 'ok' }; tentativi = 0;
     prefetch();
   } catch (e) {
-    net = { state: e.name === 'AbortError' || e instanceof TypeError ? 'offline' : 'error', msg: e.message };
+    net = e.name === 'AbortError' ? { state: 'error', msg: 'il foglio non risponde' } :
+      e instanceof TypeError ? { state: navigator.onLine ? 'error' : 'offline', msg: 'rete non raggiungibile' } :
+      { state: 'error', msg: e.message };
+    riprova();
   } finally { busy = false; render(); }
 }
 function enqueue(op) {
@@ -170,10 +174,10 @@ const ora = t => new Date(t).toLocaleString('it-IT', { weekday: 'short', hour: '
 const hm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 function renderSync() {
   const el = $('sync'), t = $('synct');
-  el.dataset.s = queue.length ? 'pending' : net.state;
+  el.dataset.s = net.state === 'busy' ? 'busy' : queue.length ? (net.state === 'error' ? 'error' : 'pending') : net.state;
   const quando = base ? hm(base.loadedAt) : '';
   t.textContent = net.state === 'busy' ? 'Aggiorno…' :
-    queue.length ? `${queue.length} da inviare` :
+    queue.length ? `${queue.length} da inviare` + (net.state === 'offline' ? ' · senza rete' : net.state === 'error' ? ' · ' + net.msg + ', riprovo' : '') :
     net.state === 'offline' ? (quando ? `Senza rete · lista delle ${quando}` : 'Senza rete') :
     net.state === 'error' ? 'Errore: ' + net.msg :
     quando ? `Aggiornata ${quando}` : '…';
@@ -240,7 +244,7 @@ function toast(msg, undo) { last = undo || null; $('tmsg').textContent = msg; $(
 $('tundo').onclick = () => { if (last) { last(); last = null; render(); } $('toast').classList.remove('on'); };
 $('t-todo').onclick = () => { S.tab = 'todo'; saveUI(); render(); scrollTo(0, 0); };
 $('t-done').onclick = () => { S.tab = 'done'; saveUI(); render(); scrollTo(0, 0); };
-$('sync').onclick = () => sync(true);
+$('sync').onclick = () => { tentativi = 0; sync(true); };
 
 function segna(it, done) {
   const id = enqueue({ op: 'done', row: it.row, file: it.file, campo: it.campo, done });
@@ -305,7 +309,7 @@ $('sform').onsubmit = e => {
 
 // ---------- avvio ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-addEventListener('online', () => sync(true));
+addEventListener('online', () => setTimeout(() => sync(true), 1500));
 addEventListener('offline', () => { net = { state: 'offline' }; renderSync(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;

@@ -1,5 +1,5 @@
 /* Service worker: tiene l'app e le anteprime nel telefono, così si apre anche senza rete. */
-const V = 'rr-app-1';
+const V = 'rr-app-2';
 const IMG = 'rr-img';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
